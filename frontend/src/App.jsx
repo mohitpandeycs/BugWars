@@ -88,25 +88,6 @@ function App() {
     [myPlayerId]
   )
 
-  const resetGameState = useCallback(() => {
-    setWinner(null)
-    setPlayers([])
-    setMyRole(null)
-    setAllRoles({})
-    setRound(FIRST_ROUND)
-    setRemountKey(0)
-    setLobbyCode('')
-    setHostId('')
-    setMyPlayerId('')
-    setSelectedCategory('')
-    setPendingLobbyId('')
-    setJoinError('')
-    setSubmitError('')
-    setLobbyPhase('lobby')
-    setMeeting(null)
-    clearPlayerSession()
-  }, [])
-
   const refreshLobby = useCallback(async () => {
     if (!lobbyCode) return
 
@@ -433,7 +414,7 @@ function App() {
   const handleAllTestsPassed = useCallback(async () => {
     try {
       if (lobbyCode) {
-        const data = await completeRound(lobbyCode)
+        const data = await completeRound(lobbyCode, round)
         applyLobbyToState(data.lobby)
 
         if (data.lobby?.winner) {
@@ -458,17 +439,23 @@ function App() {
   }, [lobbyCode, applyLobbyToState, round])
 
   const handlePlayAgain = useCallback(async () => {
-    if (lobbyCode) {
-      try {
-        await playAgain(lobbyCode)
-      } catch {
-        // fallback reset still allowed
-      }
+    if (!lobbyCode || !myPlayerId) {
+      setPage(PAGES.HOME)
+      return
     }
 
-    resetGameState()
-    setPage(PAGES.HOME)
-  }, [lobbyCode, resetGameState])
+    try {
+      const data = await playAgain(lobbyCode)
+      applyLobbyToState(data.lobby, myPlayerId)
+      setMyRole(null)
+      setWinner(null)
+      setSubmitError('')
+      setRemountKey((prev) => prev + 1)
+      setPage(PAGES.LOBBY)
+    } catch (error) {
+      setSubmitError(error.message || 'Could not start a new match')
+    }
+  }, [lobbyCode, myPlayerId, applyLobbyToState])
 
   const isHost = myPlayerId !== '' && myPlayerId === hostId
   const myPlayer = players.find((player) => player.id === myPlayerId)
@@ -556,9 +543,13 @@ function App() {
 
       {page === PAGES.EMERGENCY_MEETING && (
         <EmergencyMeeting
+          lobbyCode={lobbyCode}
+          round={round}
           players={displayPlayers}
           meeting={meeting}
           myPlayerId={myPlayerId}
+          myPlayerName={myPlayer?.name || 'You'}
+          myPlayerColor={myPlayer?.color || '#D9534F'}
           allRoles={allRoles}
           onVote={handleMeetingVote}
           onTimeUp={handleMeetingTimeUp}
