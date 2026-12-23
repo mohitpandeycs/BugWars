@@ -257,7 +257,7 @@ const CATEGORY_TASKS = {
           id: 'bypass_sanitizer',
           label: 'Bypass Sanitizer',
           description: 'Removes quote escaping.',
-          patches: [{ search: /return\s+value\.replace\('\'',\s*"\\\\'"\)/m, replace: 'return value' }],
+          patches: [{ search: /return\s+value\.replace\(.+\)/m, replace: 'return value' }],
         },
       ],
     },
