@@ -71,9 +71,9 @@ function Results({ winner, players = [], allRoles = {}, onPlayAgain }) {
 
                 <button
                     onClick={() => onPlayAgain?.()}
-                    className="font-pixel text-white text-xs bg-pixel-brown border-4 border-pixel-brown-dark px-12 py-4 hover:brightness-110 transition-all active:scale-95"
+                    className="font-pixel text-white text-xs bg-pixel-brown border-4 border-pixel-brown-dark px-10 py-4 hover:brightness-110 transition-all active:scale-95"
                 >
-                    Play Again
+                    START NEW MATCH
                 </button>
             </div>
         </div>
