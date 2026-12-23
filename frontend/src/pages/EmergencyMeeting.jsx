@@ -1,114 +1,84 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+/* eslint-disable react-hooks/set-state-in-effect */
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import PlayerRow from '../components/PlayerRow'
 import ChatBox from '../components/ChatBox'
 import Timer from '../components/Timer'
 import Button from '../components/Button'
 import { MEETING_DURATION_SECONDS, SKIP_VOTE, EJECTION_REVEAL_DURATION_MS } from '../constants/gameConfig'
-import { scheduleFakeVotes } from '../mocks/fakeMeeting'
 
 function EmergencyMeeting({
     players = [],
-    callerName = 'A player',
+    meeting = null,
     myPlayerId = '',
     allRoles = {},
+    onVote,
+    onTimeUp,
     onMeetingComplete,
 }) {
-    const [votes, setVotes] = useState({})
     const [messages, setMessages] = useState([])
-    const [result, setResult] = useState(null) // null while voting, filled in once resolved
+    const [submittingVote, setSubmittingVote] = useState(false)
+    const [result, setResult] = useState(null)
     const hasCompletedRef = useRef(false)
 
-    const activePlayers = players.filter((p) => p.isActive)
-    const myVote = votes[myPlayerId] ?? null
-    const hasVoted = myVote !== null
-    const votesCastCount = Object.keys(votes).length
+    const activePlayers = useMemo(() => players.filter((p) => p.isActive), [players])
+    const activePlayerIds = useMemo(() => activePlayers.map((p) => p.id), [activePlayers])
+    const votes = useMemo(() => meeting?.votes ?? {}, [meeting?.votes])
 
-    const tally = useCallback((currentVotes) => {
+    const myVote = votes[myPlayerId]
+    const hasVoted = myVote !== undefined || submittingVote
+    const votesCastCount = activePlayerIds.filter((id) => votes[id] !== undefined).length
+
+    const voteCounts = useMemo(() => {
         const counts = {}
-        Object.values(currentVotes).forEach((targetId) => {
+        Object.values(votes).forEach((targetId) => {
             counts[targetId] = (counts[targetId] || 0) + 1
         })
         return counts
-    }, [])
+    }, [votes])
 
-    const voteCounts = tally(votes)
+    useEffect(() => {
+        if (!meeting?.result) return
 
-    const finishMeeting = useCallback(
-        (currentVotes) => {
-            if (hasCompletedRef.current) return
-            hasCompletedRef.current = true
+        const ejectedId = meeting.result.ejectedId || null
+        const ejectedPlayer = ejectedId ? players.find((p) => p.id === ejectedId) : null
+        const ejectedRole = ejectedId ? allRoles[ejectedId] ?? 'civilian' : null
 
-            const counts = tally(currentVotes)
-            let ejectedId = null
-            let maxVotes = 0
-            let tie = false
+        setResult((prev) => prev || { ejectedId, ejectedPlayer, ejectedRole })
+    }, [meeting, players, allRoles])
 
-            Object.entries(counts).forEach(([id, count]) => {
-                if (id === SKIP_VOTE) return
-                if (count > maxVotes) {
-                    maxVotes = count
-                    ejectedId = id
-                    tie = false
-                } else if (count === maxVotes && count > 0) {
-                    tie = true
-                }
-            })
-
-            const skipCount = counts[SKIP_VOTE] || 0
-            if (tie || skipCount >= maxVotes) {
-                ejectedId = null
-            }
-
-            const ejectedPlayer = ejectedId ? players.find((p) => p.id === ejectedId) : null
-            const ejectedRole = ejectedId ? allRoles[ejectedId] ?? 'civilian' : null
-
-            // Sets result — this triggers the component to switch to the
-            // result view below. onMeetingComplete is NOT called here.
-            setResult({ ejectedId, ejectedPlayer, ejectedRole })
-        },
-        [tally, players, allRoles]
-    )
-
-    const handleVote = (targetId) => {
-        if (hasVoted || !myPlayerId) return
+    const handleVote = async (targetId) => {
+        if (hasVoted || !myPlayerId || result) return
         if (targetId !== SKIP_VOTE && targetId === myPlayerId) return
-        setVotes((prev) => ({ ...prev, [myPlayerId]: targetId }))
+
+        try {
+            setSubmittingVote(true)
+            await onVote?.(targetId)
+        } finally {
+            setSubmittingVote(false)
+        }
     }
 
     useEffect(() => {
-        const activeIds = players.filter((p) => p.isActive).map((p) => p.id)
-        const allVoted = activeIds.length > 0 && activeIds.every((id) => votes[id] !== undefined)
-        if (allVoted) {
-            finishMeeting(votes)
+        if (!meeting || result || !activePlayerIds.length) return
+
+        const everyoneVoted = activePlayerIds.every((id) => votes[id] !== undefined)
+        if (everyoneVoted) {
+            onTimeUp?.()
         }
-    }, [votes, players, finishMeeting])
-
-    // TEMPORARY: simulate fake players voting. Remove once real multiplayer
-    // voting exists.
-    useEffect(() => {
-        const fakePlayers = activePlayers.filter((p) => p.id !== myPlayerId)
-        const activeIds = activePlayers.map((p) => p.id)
-
-        const cancel = scheduleFakeVotes(fakePlayers, activeIds, (voterId, targetId) => {
-            setVotes((prev) => (prev[voterId] !== undefined ? prev : { ...prev, [voterId]: targetId }))
-        })
-
-        return cancel
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
+    }, [meeting, result, activePlayerIds, votes, onTimeUp])
 
     const handleTimeUp = useCallback(() => {
-        finishMeeting(votes)
-    }, [finishMeeting, votes])
+        onTimeUp?.()
+    }, [onTimeUp])
 
-    // Once `result` is set, wait EJECTION_REVEAL_DURATION_MS so the player
-    // can actually read the outcome, THEN call onMeetingComplete to return
-    // to gameplay.
     useEffect(() => {
-        if (!result) return
+        if (!result || hasCompletedRef.current) return
+        hasCompletedRef.current = true
+
         const timer = setTimeout(() => {
-            onMeetingComplete?.(result.ejectedId)
+            onMeetingComplete?.()
         }, EJECTION_REVEAL_DURATION_MS)
+
         return () => clearTimeout(timer)
     }, [result, onMeetingComplete])
 
@@ -119,7 +89,6 @@ function EmergencyMeeting({
         ])
     }
 
-    // --- RESULT VIEW: shown after voting finishes, before returning to Game Round ---
     if (result) {
         const wasNoOne = !result.ejectedPlayer
 
@@ -151,12 +120,13 @@ function EmergencyMeeting({
         )
     }
 
-    // --- VOTING VIEW ---
     return (
         <div className="min-h-screen bg-pixel-cream-dark flex flex-col p-2 sm:p-4 gap-3">
             <header className="flex flex-col items-center gap-1 bg-pixel-red border-4 border-pixel-brown-dark px-4 py-3">
                 <h1 className="font-pixel text-sm sm:text-base text-white">EMERGENCY MEETING</h1>
-                <p className="font-pixel text-[10px] text-white/90">Meeting called by {callerName}</p>
+                <p className="font-pixel text-[10px] text-white/90">
+                    Meeting called by {meeting?.callerName || 'A player'}
+                </p>
                 <Timer startSeconds={MEETING_DURATION_SECONDS} onComplete={handleTimeUp} />
             </header>
 
@@ -191,11 +161,9 @@ function EmergencyMeeting({
                         {myVote === SKIP_VOTE ? 'SKIPPED ✔' : 'SKIP VOTE'}
                     </Button>
 
-                    {hasVoted && (
-                        <p className="font-pixel text-[10px] text-pixel-green" role="status">
-                            Vote recorded — {votesCastCount}/{activePlayers.length} voted, waiting for others...
-                        </p>
-                    )}
+                    <p className="font-pixel text-[10px] text-pixel-green" role="status">
+                        {votesCastCount}/{activePlayers.length} voted, waiting for others...
+                    </p>
                 </section>
 
                 <section aria-label="Meeting chat">
