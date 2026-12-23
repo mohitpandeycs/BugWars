@@ -1,17 +1,34 @@
-  # Bug Wars — Production-Ready Multiplayer Coding Deduction Game
+  # Bug Wars
 
-Bug Wars is a retro pixel-art social deduction web app where 3–5 players solve live Python coding challenges while a hidden Imposter sabotages the session.
+**Retro pixel-art social deduction web app where 3–5 players solve live Python coding challenges while a hidden Imposter sabotages the session.**
 
-This project includes:
-- **Frontend**: React + Vite game client
-- **Backend**: Express API for lobby, game state, emergency meeting votes, and player presence
-- **Persistence**: file-based state store for lobby continuity (`backend/data/store.json`)
+<center>
+
+**🎮 Test your coding skills and your ability to spot the imposter!**
+
+</center>
 
 ---
 
-## 1) Features
+## 🎯 Overview
+
+Bug Wars is a multiplayer coding game where players collaborate on Python coding challenges while trying to identify the hidden Imposter among them. Each round, one player is randomly assigned the Imposter role, and the remaining players are Civilians. The Civilians win by completing coding challenges and correctly identifying the Imposter; the Imposter wins by sabotaging the session and avoiding detection.
+
+### Key Features
+
+- **Real-time multiplayer** — Connect via 6-character lobby codes
+- **Dynamic role assignment** — Random Imposter selection each round
+- **Category-based coding rounds** — Challenges from categories like "Data Structures & Algorithms"
+- **Emergency meetings** — Call votes to eject suspected Imposters
+- **Auto-cleanup** — Players removed on tab close with `pagehide` + beacon/keepalive
+- **Play-again loop** — Seamless game reset without page reload
+
+---
+
+## ✨ Features
 
 ### Core Multiplayer Flow
+
 - Create room with 6-character code
 - Join room with unique player name
 - Ready-up flow and host-controlled game start
@@ -21,12 +38,14 @@ This project includes:
 - Endgame + play again loop
 
 ### Real-Time Gameplay
+
 - Shared coding round collaboration (room + round sync)
 - Team chat updates during coding rounds
 - Remote cursor sharing
 - Imposter sabotage actions with cooldown
 
-### Reliability Improvements Included
+### Reliability Improvements
+
 - No mock voting logic in active gameplay flow
 - Emergency meetings support votes from **all active players**
 - Player is auto-removed from room on tab close (`pagehide` + beacon/keepalive)
@@ -34,7 +53,26 @@ This project includes:
 
 ---
 
-## 2) Project Structure
+## 📁 Project Structure
+
+```text
+/
+├── backend/                  — Express API for lobby, game state, and persistence
+│   ├── src/                  — Server logic (server.js, game.js, store.js)
+│   ├── data/store.json       — File-based state store for lobby continuity
+│   ├── Dockerfile            — Container configuration
+│   └── eslint.config.js      — ESLint configuration
+├── frontend/                 — React + Vite game client
+│   ├── src/                  — Source components and pages
+│   ├── public/               — Static assets
+│   ├── vite.config.js        — Vite development config
+│   ├── tailwind.config.js     — Tailwind CSS configuration
+│   └── postcss.config.js     — PostCSS configuration
+├── docs/                     — Project metadata
+│   └── project.json          — Project configuration
+├── README.md                 — This file
+└── .gitignore                — Git ignore rules
+```
 
 ```text
 /frontend
@@ -51,21 +89,29 @@ README.md
 
 ---
 
-## 3) Prerequisites
+## 📋 Prerequisites
 
-- Node.js 18+
-- pnpm 8+
+Ensure you have the following installed:
 
-Check versions:
+| Tool | Version |
+|------|---------|
+| **Node.js** | 18+ |
+| **pnpm** | 8+ |
+
+<details>
+<summary>Check versions</summary>
 
 ```bash
 node -v
 pnpm -v
 ```
+</details>
 
 ---
 
-## 4) Install
+## 🛠️ Installation
+
+Install dependencies for both frontend and backend:
 
 ```bash
 pnpm --dir backend install
@@ -74,7 +120,7 @@ pnpm --dir frontend install
 
 ---
 
-## 5) Run Locally
+## ▶️ Running the Project
 
 ### Terminal A — Backend
 
@@ -82,9 +128,9 @@ pnpm --dir frontend install
 pnpm --dir backend dev
 ```
 
-Backend URL: `http://localhost:3000`
+**Backend URL:** `http://localhost:3000`
 
-Health check:
+**Health check:**
 
 ```bash
 curl http://localhost:3000/api/health
@@ -96,15 +142,22 @@ curl http://localhost:3000/api/health
 pnpm --dir frontend dev
 ```
 
-Frontend URL: `http://localhost:5173`
+**Frontend URL:** `http://localhost:5173`
 
 ---
 
-## 6) Build & Quality Checks
+## 🔧 Build & Quality Checks
+
+### Frontend
 
 ```bash
 pnpm --dir frontend lint
 pnpm --dir frontend build
+```
+
+### Backend Syntax Check
+
+```bash
 node --check backend/src/server.js
 node --check backend/src/game.js
 node --check backend/src/store.js
@@ -112,26 +165,35 @@ node --check backend/src/store.js
 
 ---
 
-## 7) Gameplay API (Backend)
+## 🔌 API Reference
 
 ### Lobby & Presence
-- `POST /api/lobbies` — create lobby
-- `POST /api/lobbies/:code/join` — join lobby
-- `GET /api/lobbies/:code` — fetch live lobby state
-- `POST /api/lobbies/:code/leave` — leave room (also used on tab close)
-- `POST /api/lobbies/:code/toggle-ready` — toggle ready
-- `POST /api/lobbies/:code/start` — host starts game
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/lobbies` | Create lobby |
+| `POST` | `/api/lobbies/:code/join` | Join lobby |
+| `GET` | `/api/lobbies/:code` | Fetch live lobby state |
+| `POST` | `/api/lobbies/:code/leave` | Leave room (also used on tab close) |
+| `POST` | `/api/lobbies/:code/toggle-ready` | Toggle ready status |
+| `POST` | `/api/lobbies/:code/start` | Host starts game |
 
 ### Meeting Flow
-- `POST /api/lobbies/:code/emergency` — open emergency meeting
-- `POST /api/lobbies/:code/meeting-vote` — cast vote
-- `POST /api/lobbies/:code/meeting-resolve` — force resolve when timer ends
-- `POST /api/lobbies/:code/meeting-complete` — finalize ejection + return to game
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/lobbies/:code/emergency` | Open emergency meeting |
+| `POST` | `/api/lobbies/:code/meeting-vote` | Cast vote |
+| `POST` | `/api/lobbies/:code/meeting-resolve` | Force resolve when timer ends |
+| `POST` | `/api/lobbies/:code/meeting-complete` | Finalize ejection + return to game |
 
 ### Round Flow
-- `POST /api/lobbies/:code/category` — set selected category
-- `POST /api/lobbies/:code/round-complete` — progress round or declare civilians win
-- `POST /api/lobbies/:code/play-again` — reset game to lobby
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/lobbies/:code/category` | Set selected category |
+| `POST` | `/api/lobbies/:code/round-complete` | Progress round or declare civilians win |
+| `POST` | `/api/lobbies/:code/play-again` | Reset game to lobby |
 
 ---
 
@@ -152,32 +214,27 @@ Use this sequence after startup:
 
 ---
 
-## 9) Troubleshooting
+## ⚠️ Troubleshooting
 
-### App does not move after Start
-- Ensure all non-host players are ready
-- Verify backend is running on port `3000`
-- Confirm frontend can reach `/api` routes
-
-### Emergency votes not progressing
-- Confirm players are active in room
-- Verify each active player votes once
-- On timeout, backend resolves via meeting-resolve and finalize flow
-
-### Player ghost remains after tab close
-- `pagehide` leave signal is sent via `sendBeacon` or keepalive fallback
-- If browser blocks background send, polling sync will still refresh lobby members
+| Issue | Resolution |
+|-------|------------|
+| **App does not move after Start** | Ensure all non-host players are ready · Verify backend is running on port `3000` · Confirm frontend can reach `/api` routes |
+| **Emergency votes not progressing** | Confirm players are active in room · Verify each active player votes once · On timeout, backend resolves via `meeting-resolve` and finalize flow |
+| **Player ghost remains after tab close** | `pagehide` leave signal is sent via `sendBeacon` or keepalive fallback · If browser blocks background send, polling sync will still refresh lobby members |
+| **Backend not starting** | Ensure `PORT` environment variable is not conflicting · Check that `data/store.json` directory is writable |
+```
 
 ---
 
-## 10) Notes
+## 📝 Notes
 
-- Current build may show a non-blocking bundle-size warning during `vite build`.
-- This does **not** block runtime correctness; app logic and game flow checks pass.
+- Current build may show a non-blocking bundle-size warning during `vite build`. This does **not** block runtime correctness; app logic and game flow checks pass.
 - If needed later, chunk splitting can be added for performance optimization.
+- The file-based state store (`backend/data/store.json`) is suitable for development and small-group usage. For production, consider migrating to a database (PostgreSQL, MongoDB, etc.).
+- Maximum 5 players per room, minimum 3 players to start.
 
 ---
 
-## 11) License
+## 📄 License
 
-Private/internal project handoff.
+**Private/internal project handoff.** This project is intended for client delivery and internal use.
