@@ -399,14 +399,14 @@
       "createdAt": "2026-09-12T16:58:29.770Z",
       "updatedAt": "2026-09-12T16:58:30.385Z"
     },
-    "7HGE69": {
-      "code": "7HGE69",
-      "hostId": "p-d76ccd8f",
+    "2LXZP9": {
+      "code": "2LXZP9",
+      "hostId": "p-447fa0b1",
       "players": [
         {
-          "id": "p-d76ccd8f",
-          "name": "c",
-          "color": "#4CAF50",
+          "id": "p-447fa0b1",
+          "name": "a",
+          "color": "#D9534F",
           "isReady": true,
           "isActive": true
         }
@@ -417,8 +417,8 @@
       "roles": {},
       "winner": null,
       "meeting": null,
-      "createdAt": "2026-09-12T17:02:01.095Z",
-      "updatedAt": "2026-09-12T17:06:38.185Z"
+      "createdAt": "2026-09-12T17:23:27.104Z",
+      "updatedAt": "2026-09-12T17:26:22.646Z"
     }
   }
 }
