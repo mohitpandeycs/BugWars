@@ -3,10 +3,14 @@ import CloudBackground from '../components/CloudBackground'
 import CategoryButton from '../components/CategoryButton'
 import Timer from '../components/Timer'
 import { VOTE_CLOUDS } from '../constants/cloudPresets'
-import { CATEGORIES, CATEGORY_VOTE_DURATION_MS, VOTE_RESULT_DISPLAY_MS } from '../constants/gameConfig'
-import { scheduleFakeCategoryVotes } from '../mocks/fakeCategoryVotes'
+import {
+    CATEGORIES,
+    CATEGORY_VOTE_DURATION_MS,
+    VOTE_RESULT_DISPLAY_MS,
+    DEFAULT_CATEGORY,
+} from '../constants/gameConfig'
 
-function VoteCategory({ myPlayerId = 'you', fakePlayerIds = [], onVoteComplete }) {
+function VoteCategory({ myPlayerId = 'you', onVoteComplete }) {
     const [selected, setSelected] = useState(null)
     const [locked, setLocked] = useState(false)
     const [winningCategory, setWinningCategory] = useState(null)
@@ -33,7 +37,7 @@ function VoteCategory({ myPlayerId = 'you', fakePlayerIds = [], onVoteComplete }
             }
         })
 
-        return winner ?? CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)]
+        return winner ?? selected ?? DEFAULT_CATEGORY
     }
 
     useEffect(() => {
@@ -50,14 +54,6 @@ function VoteCategory({ myPlayerId = 'you', fakePlayerIds = [], onVoteComplete }
         }, CATEGORY_VOTE_DURATION_MS)
 
         return () => clearTimeout(lockTimer)
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
-
-    useEffect(() => {
-        const cancel = scheduleFakeCategoryVotes(fakePlayerIds, CATEGORIES, (playerId, category) => {
-            votesRef.current[playerId] = category
-        })
-        return cancel
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
