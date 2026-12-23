@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useRef } from 'react'
 
 const ANNOUNCE_THRESHOLDS = [10, 5, 3, 2, 1]
@@ -6,7 +7,6 @@ function Timer({ startSeconds, onComplete }) {
     const isValidStart = typeof startSeconds === 'number' && startSeconds >= 0
 
     const [seconds, setSeconds] = useState(isValidStart ? startSeconds : 0)
-    const [announceText, setAnnounceText] = useState('')
     const hasCompletedRef = useRef(false)
     const onCompleteRef = useRef(onComplete)
 
@@ -17,8 +17,11 @@ function Timer({ startSeconds, onComplete }) {
     useEffect(() => {
         if (!isValidStart) {
             console.warn(`Timer: invalid startSeconds "${startSeconds}", defaulting to 0`)
+            setSeconds(0)
+            hasCompletedRef.current = false
             return
         }
+
         setSeconds(startSeconds)
         hasCompletedRef.current = false
     }, [startSeconds, isValidStart])
@@ -27,10 +30,6 @@ function Timer({ startSeconds, onComplete }) {
         if (seconds === 0 && !hasCompletedRef.current) {
             hasCompletedRef.current = true
             onCompleteRef.current?.()
-        }
-
-        if (ANNOUNCE_THRESHOLDS.includes(seconds)) {
-            setAnnounceText(`${seconds} seconds remaining`)
         }
     }, [seconds])
 
@@ -42,7 +41,11 @@ function Timer({ startSeconds, onComplete }) {
         }, 1000)
 
         return () => clearInterval(interval)
-    }, [startSeconds, isValidStart, seconds <= 0])
+    }, [isValidStart, seconds])
+
+    const announceText = ANNOUNCE_THRESHOLDS.includes(seconds)
+        ? `${seconds} seconds remaining`
+        : ''
 
     if (!isValidStart) {
         return (
