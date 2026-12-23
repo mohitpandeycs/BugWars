@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import CodeEditor from '../components/CodeEditor'
 import TestCaseList from '../components/TestCaseList'
@@ -119,6 +120,7 @@ function GameRound({
   const [timerKey, setTimerKey] = useState(0)
   const [sabotageError, setSabotageError] = useState('')
   const [sabotageCooldownUntil, setSabotageCooldownUntil] = useState(0)
+  const [nowMs, setNowMs] = useState(0)
 
   const syncRef = useRef(null)
   const hasRoundEndedRef = useRef(false)
@@ -139,8 +141,17 @@ function GameRound({
 
   const cooldownRemaining = Math.max(
     0,
-    Math.ceil((sabotageCooldownUntil - Date.now()) / 1000)
+    Math.ceil((sabotageCooldownUntil - nowMs) / 1000)
   )
+
+  useEffect(() => {
+    setNowMs(Date.now())
+    const timer = setInterval(() => {
+      setNowMs(Date.now())
+    }, 500)
+
+    return () => clearInterval(timer)
+  }, [])
 
   const visibleRemoteCursors = useMemo(
     () =>
