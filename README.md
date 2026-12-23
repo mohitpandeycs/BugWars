@@ -22,7 +22,7 @@
 <p align="center">
   <a href="https://github.com/mohitpandeycs" target="_blank">👤 Mohit Pandey</a> |
   <a href="https://linkedin.com/in/mohitpandeycs" target="_blank">💼 LinkedIn</a> |
-  <a href="https://twitter.com/mohitpandeycs" target="_blank">🐦 Twitter</a>
+  <a href="https://twitter.com/mohitpy" target="_blank">🐦 Twitter</a>
 </p>
 
 ---
