@@ -475,11 +475,18 @@ app.post('/api/lobbies/:code/meeting-result', (req, res) => {
 })
 
 app.post('/api/lobbies/:code/round-complete', (req, res) => {
+  const expectedRoundRaw = Number(req.body?.expectedRound)
+
   const payload = updateState((state) => {
     const { lobby } = findLobbyOrThrow(state, req.params.code)
     assertCondition(lobby.phase === 'inGame', 409, 'Game is not in progress')
 
     if (!lobby.winner) {
+      const hasExpectedRound = Number.isInteger(expectedRoundRaw) && expectedRoundRaw > 0
+      if (hasExpectedRound && expectedRoundRaw !== lobby.round) {
+        return { lobby: toLobbyPayload(lobby) }
+      }
+
       const nextRound = lobby.round + 1
       if (nextRound > TOTAL_ROUNDS) {
         lobby.winner = 'civilians'
