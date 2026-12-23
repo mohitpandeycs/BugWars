@@ -5,20 +5,63 @@ import ChatBox from '../components/ChatBox'
 import Timer from '../components/Timer'
 import Button from '../components/Button'
 import { MEETING_DURATION_SECONDS, SKIP_VOTE, EJECTION_REVEAL_DURATION_MS } from '../constants/gameConfig'
+import { createRoundSync, loadRoundSnapshot, saveRoundSnapshot } from '../services/multiplayerSync'
+
+function normalizeIncomingMessages(input) {
+    if (!Array.isArray(input)) return []
+    return input
+        .filter((message) => message && typeof message.text === 'string')
+        .map((message) => ({
+            id: message.id || crypto.randomUUID(),
+            sender: message.sender || 'Player',
+            text: message.text,
+            color: message.color || '#5C4324',
+        }))
+}
+
+function dedupeById(messages) {
+    const seen = new Set()
+    const output = []
+
+    messages.forEach((message) => {
+        if (!message?.id || seen.has(message.id)) return
+        seen.add(message.id)
+        output.push(message)
+    })
+
+    return output
+}
 
 function EmergencyMeeting({
+    lobbyCode = '',
+    round = 1,
     players = [],
     meeting = null,
     myPlayerId = '',
+    myPlayerName = 'You',
+    myPlayerColor = '#D9534F',
     allRoles = {},
     onVote,
     onTimeUp,
     onMeetingComplete,
 }) {
-    const [messages, setMessages] = useState([])
+    const storedSnapshot = useMemo(
+        () => loadRoundSnapshot({ roomCode: lobbyCode, round, fallback: null }),
+        [lobbyCode, round]
+    )
+
+    const initialMessages =
+        storedSnapshot && storedSnapshot.taskId
+            ? normalizeIncomingMessages(storedSnapshot.messages)
+            : []
+
+    const [messages, setMessages] = useState(initialMessages)
     const [submittingVote, setSubmittingVote] = useState(false)
     const [result, setResult] = useState(null)
+
     const hasCompletedRef = useRef(false)
+    const syncRef = useRef(null)
+    const messagesRef = useRef(initialMessages)
 
     const activePlayers = useMemo(() => players.filter((p) => p.isActive), [players])
     const activePlayerIds = useMemo(() => activePlayers.map((p) => p.id), [activePlayers])
@@ -45,6 +88,60 @@ function EmergencyMeeting({
 
         setResult((prev) => prev || { ejectedId, ejectedPlayer, ejectedRole })
     }, [meeting, players, allRoles])
+
+    useEffect(() => {
+        messagesRef.current = messages
+    }, [messages])
+
+    useEffect(() => {
+        if (!lobbyCode || !myPlayerId) return
+
+        const sync = createRoundSync({ roomCode: lobbyCode, round, playerId: myPlayerId })
+        syncRef.current = sync
+
+        const unsubscribe = sync.subscribe((event) => {
+            const payload = event?.payload || {}
+
+            if (event.type === 'chat-message' && payload.message) {
+                setMessages((prev) => dedupeById([...prev, payload.message]).slice(-120))
+            }
+
+            if (event.type === 'sync-state' && Array.isArray(payload.messages)) {
+                setMessages((prev) => dedupeById([...prev, ...normalizeIncomingMessages(payload.messages)]).slice(-120))
+            }
+
+            if (event.type === 'sync-request') {
+                sync.publish('sync-state', {
+                    messages: messagesRef.current,
+                })
+            }
+        })
+
+        sync.publish('sync-request', {})
+
+        return () => {
+            unsubscribe()
+            sync.close()
+            if (syncRef.current === sync) {
+                syncRef.current = null
+            }
+        }
+    }, [lobbyCode, round, myPlayerId])
+
+    useEffect(() => {
+        if (!lobbyCode) return
+
+        const existingSnapshot = loadRoundSnapshot({ roomCode: lobbyCode, round, fallback: {} }) || {}
+
+        saveRoundSnapshot({
+            roomCode: lobbyCode,
+            round,
+            snapshot: {
+                ...existingSnapshot,
+                messages: dedupeById(messages).slice(-120),
+            },
+        })
+    }, [lobbyCode, round, messages])
 
     const handleVote = async (targetId) => {
         if (hasVoted || !myPlayerId || result) return
@@ -82,11 +179,19 @@ function EmergencyMeeting({
         return () => clearTimeout(timer)
     }, [result, onMeetingComplete])
 
-    const handleSendMessage = (text) => {
-        setMessages((prev) => [
-            ...prev,
-            { id: crypto.randomUUID(), sender: 'You', text, color: '#D9534F' },
-        ])
+    const handleSendMessage = async (text) => {
+        const message = {
+            id: crypto.randomUUID(),
+            sender: myPlayerName,
+            text,
+            color: myPlayerColor,
+        }
+
+        setMessages((prev) => dedupeById([...prev, message]).slice(-120))
+
+        syncRef.current?.publish('chat-message', {
+            message,
+        })
     }
 
     if (result) {
