@@ -102,9 +102,10 @@ export function submitMeetingResult(lobbyCode, ejectedId) {
   })
 }
 
-export function completeRound(lobbyCode) {
+export function completeRound(lobbyCode, expectedRound) {
   return request(`/lobbies/${encodeURIComponent(lobbyCode)}/round-complete`, {
     method: 'POST',
+    body: { expectedRound },
   })
 }
 
