@@ -1,6 +1,6 @@
-# Code Mafia — Production-Ready Multiplayer Coding Deduction Game
+  # Bug Wars — Production-Ready Multiplayer Coding Deduction Game
 
-Code Mafia is a retro pixel-art social deduction web app where 3–5 players solve live Python coding challenges while a hidden Imposter sabotages the session.
+Bug Wars is a retro pixel-art social deduction web app where 3–5 players solve live Python coding challenges while a hidden Imposter sabotages the session.
 
 This project includes:
 - **Frontend**: React + Vite game client
