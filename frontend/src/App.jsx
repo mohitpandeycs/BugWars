@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import Home from './pages/Home'
 import EnterName from './pages/EnterName'
@@ -15,8 +16,11 @@ import {
   getLobby,
   toggleReady,
   startGame,
+  callEmergencyMeeting,
+  submitMeetingVote,
+  resolveMeeting,
+  completeMeeting,
   setCategory,
-  submitMeetingResult,
   completeRound,
   playAgain,
 } from './services/gameApi'
@@ -54,6 +58,7 @@ function App() {
   const [round, setRound] = useState(FIRST_ROUND)
   const [remountKey, setRemountKey] = useState(0)
   const [lobbyPhase, setLobbyPhase] = useState('lobby')
+  const [meeting, setMeeting] = useState(null)
 
   const applyLobbyToState = useCallback(
     (lobby, playerIdHint) => {
@@ -66,6 +71,7 @@ function App() {
       setAllRoles(lobby.roles || {})
       setWinner(lobby.winner || null)
       setLobbyPhase(lobby.phase || 'lobby')
+      setMeeting(lobby.meeting || null)
 
       if (typeof lobby.round === 'number') {
         setRound(lobby.round)
@@ -96,6 +102,8 @@ function App() {
     setPendingLobbyId('')
     setJoinError('')
     setSubmitError('')
+    setLobbyPhase('lobby')
+    setMeeting(null)
     clearPlayerSession()
   }, [])
 
@@ -124,6 +132,11 @@ function App() {
         setMyPlayerId(session.playerId)
         applyLobbyToState(data.lobby, session.playerId)
 
+        if (data.lobby?.phase === 'meeting') {
+          setPage(PAGES.EMERGENCY_MEETING)
+          return
+        }
+
         if (data.lobby?.phase === 'inGame') {
           setPage(PAGES.ROLE_REVEAL)
         } else {
@@ -138,6 +151,43 @@ function App() {
       active = false
     }
   }, [applyLobbyToState])
+
+  useEffect(() => {
+    if (!lobbyCode || !myPlayerId) return
+
+    const url = `/api/lobbies/${encodeURIComponent(lobbyCode)}/leave`
+
+    const handlePageHide = () => {
+      const payload = JSON.stringify({ playerId: myPlayerId })
+
+      try {
+        if (navigator.sendBeacon) {
+          const blob = new Blob([payload], { type: 'application/json' })
+          navigator.sendBeacon(url, blob)
+          return
+        }
+      } catch {
+        // fallback below
+      }
+
+      try {
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true,
+        })
+      } catch {
+        // ignore unload errors
+      }
+    }
+
+    window.addEventListener('pagehide', handlePageHide)
+
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide)
+    }
+  }, [lobbyCode, myPlayerId])
 
   useEffect(() => {
     if (!lobbyCode || !SYNC_PAGES.has(page)) return
@@ -155,8 +205,19 @@ function App() {
       return
     }
 
+    if (lobbyPhase === 'meeting' && page !== PAGES.EMERGENCY_MEETING) {
+      setPage(PAGES.EMERGENCY_MEETING)
+      return
+    }
+
     if (lobbyPhase === 'inGame' && page === PAGES.LOBBY) {
       setPage(PAGES.ROLE_REVEAL)
+      return
+    }
+
+    if (lobbyPhase === 'inGame' && page === PAGES.EMERGENCY_MEETING) {
+      setRemountKey((prev) => prev + 1)
+      setPage(PAGES.GAME_ROUND)
       return
     }
 
@@ -173,6 +234,24 @@ function App() {
       setPage(PAGES.LOBBY)
     }
   }, [lobbyCode, lobbyPhase, winner, page])
+
+  useEffect(() => {
+    if (!lobbyCode || !myPlayerId || players.length === 0) return
+
+    const stillInLobby = players.some((player) => player.id === myPlayerId)
+    if (!stillInLobby) {
+      clearPlayerSession()
+      setSubmitError('You were removed from the room.')
+      setPage(PAGES.HOME)
+      setLobbyCode('')
+      setMyPlayerId('')
+      setPlayers([])
+      setHostId('')
+      setMyRole(null)
+      setMeeting(null)
+      setLobbyPhase('lobby')
+    }
+  }, [lobbyCode, myPlayerId, players])
 
   const handleCreateGame = () => {
     setPendingLobbyId('')
@@ -271,31 +350,71 @@ function App() {
     setPage(PAGES.VOTE_CATEGORY)
   }, [])
 
-  const handleVoteComplete = useCallback(async (category) => {
-    const finalCategory = category || DEFAULT_CATEGORY
-    setSelectedCategory(finalCategory)
+  const handleVoteComplete = useCallback(
+    async (category) => {
+      const finalCategory = category || DEFAULT_CATEGORY
+      const amHost = myPlayerId !== '' && myPlayerId === hostId
+      let resolvedCategory = finalCategory
 
-    try {
-      if (lobbyCode) {
-        await setCategory(lobbyCode, finalCategory)
+      try {
+        if (lobbyCode) {
+          if (amHost) {
+            const data = await setCategory(lobbyCode, finalCategory)
+            applyLobbyToState(data.lobby)
+            resolvedCategory = data.lobby?.selectedCategory || finalCategory
+          } else {
+            const data = await getLobby(lobbyCode)
+            applyLobbyToState(data.lobby)
+            resolvedCategory = data.lobby?.selectedCategory || finalCategory
+          }
+        }
+      } catch {
+        // continue with local flow even if category sync fails once
       }
-    } catch {
-      // continue with local flow even if category sync fails once
-    }
 
-    setPage(PAGES.GAME_ROUND)
-  }, [lobbyCode])
+      setSelectedCategory(resolvedCategory)
+      setPage(PAGES.GAME_ROUND)
+    },
+    [lobbyCode, myPlayerId, hostId, applyLobbyToState]
+  )
 
-  const handleEmergencyMeeting = useCallback(() => {
-    setPage(PAGES.EMERGENCY_MEETING)
-  }, [])
-
-  const handleMeetingComplete = useCallback(async (ejectedId) => {
-    const normalizedEjectedId = ejectedId || null
+  const handleEmergencyMeeting = useCallback(async () => {
+    if (!lobbyCode || !myPlayerId) return
 
     try {
-      if (lobbyCode) {
-        const data = await submitMeetingResult(lobbyCode, normalizedEjectedId)
+      const data = await callEmergencyMeeting(lobbyCode, myPlayerId)
+      applyLobbyToState(data.lobby)
+      setSubmitError('')
+      setPage(PAGES.EMERGENCY_MEETING)
+    } catch (error) {
+      setSubmitError(error.message || 'Could not start emergency meeting')
+    }
+  }, [lobbyCode, myPlayerId, applyLobbyToState])
+
+  const handleMeetingVote = useCallback(
+    async (targetId) => {
+      if (!lobbyCode || !myPlayerId) return
+      const data = await submitMeetingVote(lobbyCode, myPlayerId, targetId)
+      applyLobbyToState(data.lobby)
+    },
+    [lobbyCode, myPlayerId, applyLobbyToState]
+  )
+
+  const handleMeetingTimeUp = useCallback(async () => {
+    if (!lobbyCode || !myPlayerId) return
+
+    try {
+      const data = await resolveMeeting(lobbyCode, myPlayerId)
+      applyLobbyToState(data.lobby)
+    } catch {
+      // best-effort resolve
+    }
+  }, [lobbyCode, myPlayerId, applyLobbyToState])
+
+  const handleMeetingComplete = useCallback(async () => {
+    try {
+      if (lobbyCode && myPlayerId) {
+        const data = await completeMeeting(lobbyCode, myPlayerId)
         applyLobbyToState(data.lobby)
 
         if (data.lobby?.winner) {
@@ -304,12 +423,12 @@ function App() {
         }
       }
     } catch (error) {
-      setSubmitError(error.message || 'Could not save meeting result')
+      setSubmitError(error.message || 'Could not complete meeting')
     }
 
     setRemountKey((prev) => prev + 1)
     setPage(PAGES.GAME_ROUND)
-  }, [lobbyCode, applyLobbyToState])
+  }, [lobbyCode, myPlayerId, applyLobbyToState])
 
   const handleAllTestsPassed = useCallback(async () => {
     try {
@@ -416,7 +535,6 @@ function App() {
       {page === PAGES.VOTE_CATEGORY && (
         <VoteCategory
           myPlayerId={myPlayerId}
-          fakePlayerIds={players.filter((player) => player.id !== myPlayerId).map((player) => player.id)}
           onVoteComplete={handleVoteComplete}
         />
       )}
@@ -439,9 +557,11 @@ function App() {
       {page === PAGES.EMERGENCY_MEETING && (
         <EmergencyMeeting
           players={displayPlayers}
-          callerName={myPlayer?.name || 'Unknown caller'}
+          meeting={meeting}
           myPlayerId={myPlayerId}
           allRoles={allRoles}
+          onVote={handleMeetingVote}
+          onTimeUp={handleMeetingTimeUp}
           onMeetingComplete={handleMeetingComplete}
         />
       )}
