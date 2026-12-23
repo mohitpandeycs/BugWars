@@ -1,4 +1,4 @@
-export const CLOUD_SHAPES = {
+const CLOUD_SHAPES = {
     wide: `polygon(
     0% 100%, 0% 60%, 15% 60%, 15% 30%, 35% 30%, 35% 0%,
     65% 0%, 65% 30%, 85% 30%, 85% 60%, 100% 60%, 100% 100%
