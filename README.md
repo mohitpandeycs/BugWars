@@ -1,16 +1,33 @@
   # Bug Wars
 
-**Retro pixel-art social deduction web app where 3–5 players solve live Python coding challenges while a hidden Imposter sabotages the session.**
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mohitpandeycs/BugWars/main/docs/project.json" alt="Bug Wars" width="100" />
+</p>
 
-<center>
+<h1 align="center">Bug Wars</h1>
 
-**🎮 Test your coding skills and your ability to spot the imposter!**
+<p align="center">
+  Retro pixel-art social deduction web app where 3–5 players solve live Python coding challenges while a hidden Imposter sabotages the session.
+</p>
 
-</center>
+<p align="center">
+  <a href="https://github.com/mohitpandeycs" target="_blank">
+    <img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" />
+  </a>
+  <a href="https://github.com/mohitpandeycs?tab=repositories&query=bug" target="_blank">
+    <img src="https://img.shields.io/badge/Repos-6-orange" alt="Repositories" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mohitpandeycs" target="_blank">👤 Mohit Pandey</a> |
+  <a href="https://linkedin.com/in/mohitpandeycs" target="_blank">💼 LinkedIn</a> |
+  <a href="https://twitter.com/mohitpandeycs" target="_blank">🐦 Twitter</a>
+</p>
 
 ---
 
-## 🎯 Overview
+## 📖 Overview
 
 Bug Wars is a multiplayer coding game where players collaborate on Python coding challenges while trying to identify the hidden Imposter among them. Each round, one player is randomly assigned the Imposter role, and the remaining players are Civilians. The Civilians win by completing coding challenges and correctly identifying the Imposter; the Imposter wins by sabotaging the session and avoiding detection.
 
@@ -74,6 +91,29 @@ Bug Wars is a multiplayer coding game where players collaborate on Python coding
 └── .gitignore                — Git ignore rules
 ```
 
+---
+
+## 📁 Project Structure
+
+```text
+/
+├── backend/                  — Express API for lobby, game state, and persistence
+│   ├── src/                  — Server logic (server.js, game.js, store.js)
+│   ├── data/store.json       — File-based state store for lobby continuity
+│   ├── Dockerfile            — Container configuration
+│   └── eslint.config.js      — ESLint configuration
+├── frontend/                 — React + Vite game client
+│   ├── src/                  — Source components and pages
+│   ├── public/               — Static assets
+│   ├── vite.config.js        — Vite development config
+│   ├── tailwind.config.js     — Tailwind CSS configuration
+│   └── postcss.config.js     — PostCSS configuration
+├── docs/                     — Project metadata
+│   └── project.json          — Project configuration
+├── README.md                 — This file
+└── .gitignore                — Git ignore rules
+```
+
 ```text
 /frontend
   /src
@@ -106,6 +146,14 @@ node -v
 pnpm -v
 ```
 </details>
+
+### Environment Variables
+
+Create a `.env.local` file in the project root:
+
+```bash
+PORT=3000
+```
 
 ---
 
@@ -214,6 +262,28 @@ Use this sequence after startup:
 
 ---
 
+## 🎮 Gameplay
+
+### Standard Game Sequence
+
+1. **Host creates a room** — generates a 6-character lobby code
+2. **Players join** — enter unique names and receive player IDs
+3. **Ready up** — all non-host players toggle ready
+4. **Host starts game** — phase transitions to `inGame`, roles are assigned
+5. **Coding round begins** — selected category, players collaborate on Python code
+6. **Emergency meeting** (optional) — players can call a meeting at any time
+7. **Voting** — players vote to eject suspected Imposter
+8. **Round resolution** — either a player is ejected or the round progresses
+9. **Play again** — game resets to lobby state with same players
+
+### Win Conditions
+
+- **Civilians win** when the Imposter is ejected or civilians outnumber Imposters
+- **Imposter wins** when imposters equal or outnumber active civilians
+```
+
+---
+
 ## ⚠️ Troubleshooting
 
 | Issue | Resolution |
@@ -228,13 +298,7 @@ Use this sequence after startup:
 
 ## 📝 Notes
 
-- Current build may show a non-blocking bundle-size warning during `vite build`. This does **not** block runtime correctness; app logic and game flow checks pass.
-- If needed later, chunk splitting can be added for performance optimization.
-- The file-based state store (`backend/data/store.json`) is suitable for development and small-group usage. For production, consider migrating to a database (PostgreSQL, MongoDB, etc.).
-- Maximum 5 players per room, minimum 3 players to start.
-
----
-
-## 📄 License
-
-**Private/internal project handoff.** This project is intended for client delivery and internal use.
+1. Current build may show a non-blocking bundle-size warning during `vite build`. This does **not** block runtime correctness; app logic and game flow checks pass.
+2. If needed later, chunk splitting can be added for performance optimization.
+3. The file-based state store (`backend/data/store.json`) is suitable for development and small-group usage. For production, consider migrating to a database (PostgreSQL, MongoDB, etc.).
+4. Maximum 5 players per room, minimum 3 players to start.
