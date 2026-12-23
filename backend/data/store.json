@@ -399,26 +399,60 @@
       "createdAt": "2026-09-12T16:58:29.770Z",
       "updatedAt": "2026-09-12T16:58:30.385Z"
     },
-    "2LXZP9": {
-      "code": "2LXZP9",
-      "hostId": "p-447fa0b1",
+    "KFCEW3": {
+      "code": "KFCEW3",
+      "hostId": "p-552e6eae",
       "players": [
         {
-          "id": "p-447fa0b1",
-          "name": "a",
+          "id": "p-552e6eae",
+          "name": "Host",
           "color": "#D9534F",
+          "isReady": true,
+          "isActive": true
+        },
+        {
+          "id": "p-595b43e2",
+          "name": "Alice",
+          "color": "#3B82C4",
+          "isReady": true,
+          "isActive": true
+        },
+        {
+          "id": "p-94f917d0",
+          "name": "Bob",
+          "color": "#4CAF50",
           "isReady": true,
           "isActive": true
         }
       ],
-      "phase": "lobby",
+      "phase": "inGame",
       "round": 1,
       "selectedCategory": "Data Structures & Algorithms",
-      "roles": {},
+      "roles": {
+        "p-552e6eae": "imposter",
+        "p-595b43e2": "civilian",
+        "p-94f917d0": "civilian"
+      },
       "winner": null,
-      "meeting": null,
-      "createdAt": "2026-09-12T17:23:27.104Z",
-      "updatedAt": "2026-09-12T17:26:22.646Z"
+      "meeting": {
+        "id": "meeting-72a40801-5a4d-4b7f-8bca-b747c51456f2",
+        "callerId": "p-595b43e2",
+        "callerName": "Alice",
+        "votes": {
+          "p-552e6eae": "skip",
+          "p-595b43e2": "skip",
+          "p-94f917d0": "skip"
+        },
+        "status": "finalized",
+        "result": {
+          "ejectedId": null,
+          "resolvedAt": "2026-09-12T17:15:02.530Z"
+        },
+        "startedAt": "2026-09-12T17:15:02.440Z",
+        "finalizedAt": "2026-09-12T17:15:02.598Z"
+      },
+      "createdAt": "2026-09-12T17:15:01.713Z",
+      "updatedAt": "2026-09-12T17:15:02.598Z"
     }
   }
 }
